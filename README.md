@@ -49,7 +49,7 @@ podman exec -it dev fish
 - [快速上手](docs/quick-start.md)：从启动容器到 SSH、tmux、持久化和常见问题
 - [构建与 chezmoi 配置](docs/build-and-config.md)：代理、共享配置、age 加密 secret 及手动应用方式
 - [Docker 用户指南](docs/docker.md)：host/bridge 网络、bind mount 权限和 secret 挂载
-- [定制单层镜像](docs/customize-image.md)：覆盖 rootfs、迁移 SSH host keys 和验证 layer
+- [定制单层镜像](docs/customize-image.md)：覆盖定制文件、设置权限、删除基础文件、迁移 SSH host keys 和验证 layer
 - [运行、SSH 与安全](docs/runtime-and-security.md)：前后台运行、Compose、tmux、SSH 登录和安全边界
 - [GitHub 自动化](docs/github-automation.md)：发布 Docker Hub 镜像、配置 PAT 和清理旧标签
 

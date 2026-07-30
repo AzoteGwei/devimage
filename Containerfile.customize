@@ -5,4 +5,4 @@ FROM ${BASE_IMAGE}
 
 RUN --mount=type=bind,source=.,target=/mnt/devimage-customize,ro \
     /usr/bin/bash /mnt/devimage-customize/customize.sh \
-        /mnt/devimage-customize/customize/rootfs
+        /mnt/devimage-customize/customize
