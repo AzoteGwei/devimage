@@ -6,6 +6,10 @@ function logout --description 'Detach from tmux without terminating the session'
     end
 end
 
+# sshd refreshes this stable symlink on every agent-forwarded login. Keeping
+# the path stable lets long-running tmux panes use the newest SSH connection.
+set -gx SSH_AUTH_SOCK /run/user/(id -u)/devimage-ssh-agent.sock
+
 if status is-interactive
     if test -d /coding
         cd /coding

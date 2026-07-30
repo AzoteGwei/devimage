@@ -3,6 +3,8 @@ services:
     image: azotegwei/devimage:latest
     container_name: dev
     network_mode: host
+    userns_mode: "keep-id:uid=1000,gid=1000"
+    user: "0:0"
     stdin_open: true
     tty: true
     restart: unless-stopped

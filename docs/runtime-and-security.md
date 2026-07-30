@@ -5,25 +5,18 @@
 sshd 只监听 `127.0.0.1:16022`。应使用 host 网络，使该地址对应宿主回环接口：
 
 ```sh
-podman run --name dev -it \
+podman run --name dev -d \
   --network host \
+  --userns keep-id:uid=1000,gid=1000 \
+  --user 0:0 \
   -v "$PWD:/coding" \
-  -v "$HOME/.devimage_chezmoi:/chezmoi" \
+  -v "$HOME/.devimage:/chezmoi" \
   devimage
 ```
 
-入口会先创建 detached tmux session。有 TTY 时会自动连接该 session；TTY 或 SSH 断开后，入口继续等待 tmux server，容器、sshd、pane 和其中的进程都会留在后台。使用 `Ctrl-b d` 可主动 detach。
+入口会创建 detached tmux session，但不会把容器控制台直接 attach 到 session。SSH 或 `podman exec` 启动 `user` 的交互式 fish 后才会自动连接；客户端断开后，入口继续等待 tmux server，容器、sshd、pane 和其中的进程都会留在后台。使用 `Ctrl-b d` 可主动 detach。
 
-不需要初始终端时可以直接后台启动：
-
-```sh
-podman run --name dev --network host \
-  -v "$PWD:/coding" \
-  -v "$HOME/.devimage_chezmoi:/chezmoi" \
-  -d devimage
-```
-
-仓库还提供了示例 [compose.yml](../compose.yml)，默认使用 `./src` 和 `${HOME}/.devimage_chezmoi`：
+仓库还提供了示例 [compose.yml](../compose.yml)，默认使用 `./src` 和 `${HOME}/.devimage`，通过 `userns_mode: "keep-id:uid=1000,gid=1000"` 把当前宿主用户映射为容器内的 `user`，并用 `user: "0:0"` 保持入口所需的容器 root 身份：
 
 ```sh
 podman compose up -d
@@ -35,7 +28,7 @@ podman compose up -d
 podman exec -it dev fish
 ```
 
-如果初次使用 `-it` 启动，可以使用 Podman 默认的 `Ctrl-p Ctrl-q` 从容器终端 detach；之后执行 `podman attach dev` 可连接原 tty0。不要使用 `--rm`，即可在客户端断开后保留该容器，直至显式停止或删除。
+入口不提供交互式控制台，因此通常应后台启动容器，再通过 SSH 或 `podman exec -it dev fish` 进入。不要使用 `--rm`，即可在客户端断开后保留该容器，直至显式停止或删除。
 
 普通的 `-p 16022:16022` 不适用于当前配置：sshd 在容器网络命名空间中只绑定回环地址，端口转发流量无法到达该监听地址。
 
@@ -78,12 +71,20 @@ ssh -p 16022 user@127.0.0.1
 sudo command
 ```
 
-tmux 使用默认前缀 `Ctrl-b`。常用操作：
+容器内 tmux 默认使用标准的 `Ctrl-b` 前缀。与宿主 tmux 冲突时，可一条命令修改当前 server 并保存到 `~/.config/devimage/tmux.conf`：
+
+```sh
+tmux_prefix C-a
+tmux_prefix default  # 恢复 Ctrl-b
+```
+
+不默认使用 `Ctrl-Space`，因为它经常被输入法或桌面环境截获；`Ctrl-j` 在终端中通常等同换行，也不适合作为通用默认值。常用操作：
 
 - `Ctrl-b %`：左右拆分 pane
 - `Ctrl-b "`：上下拆分 pane
 - `Ctrl-b c`：创建 window
 - `Ctrl-b d`：detach，保留 session 在后台
+- `Ctrl-b Ctrl-b`：向嵌套的内层 tmux 发送前缀
 - `logout`：从当前 SSH/tmux client detach 并结束该次登录，不终止 pane
 
 在 tmux 内，推荐使用 `logout` 结束 SSH 登录。`exit` 保留 fish 原始语义，会结束当前 pane；最后一个 pane 退出时，整个 tmux session 也会结束。
@@ -93,6 +94,10 @@ tmux 使用默认前缀 `Ctrl-b`。常用操作：
 ```sh
 ssh -A -p 16022 user@127.0.0.1
 ```
+
+镜像会把每次 SSH 登录的临时 agent socket 更新到固定路径，因此已经运行的 tmux pane 也能使用最近一次 `-A` 连接。可用 `ssh-add -L` 验证。Kitty 使用的 `xterm-kitty` terminfo 已预装；其他较少见的终端若报告 `missing or unsuitable terminal`，需在镜像中安装对应 terminfo，或临时使用服务端已有的 `TERM`。
+
+`/coding` 和 `/chezmoi` 是宿主 bind mount 时，其权限来自宿主而非镜像层。`keep-id:uid=1000,gid=1000` 会把当前宿主用户映射成镜像内的 `user`，因此宿主 UID/GID 不必恰好是 `1000:1000`，两个目录仍可由 `user` 直接修改。Podman 的 `keep-id` 默认还会改变 init 用户，因此必须保留 `--user 0:0`，让入口能启动 sshd；这只是 user namespace 内的 root，不是宿主 root。不要省略这些参数，也不要通过递归 `chown` 修复 bind mount，以免改变宿主项目的所有权。
 
 ## 安全边界
 

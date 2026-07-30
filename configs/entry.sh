@@ -2,9 +2,13 @@
 set -euo pipefail
 
 readonly sshd_runtime_dir=/run/sshd
+readonly root_runtime_dir=/run/user/0
+readonly user_runtime_dir="/run/user/$(id -u user)"
 
 mkdir -p "${sshd_runtime_dir}"
 chmod 0755 "${sshd_runtime_dir}"
+install --directory --owner=root --group=root --mode=0700 "${root_runtime_dir}"
+install --directory --owner=user --group=user --mode=0700 "${user_runtime_dir}"
 
 /usr/local/bin/devimage-chezmoi --all
 
@@ -22,10 +26,6 @@ if ! "${tmux[@]}" has-session -t user 2>/dev/null; then
     "${tmux[@]}" new-session -d -s user -c /coding
 fi
 
-if [[ -t 0 && -t 1 ]]; then
-    "${tmux[@]}" attach-session -t user || true
-fi
-
-# Keep PID 1 independent from any SSH or console tmux client. The wait ends
-# only if the tmux server/session is explicitly terminated.
+# Keep PID 1 independent from SSH and console clients. Interactive clients
+# attach through fish, while the entrypoint only owns the server lifecycle.
 exec "${tmux[@]}" wait-for container-stop

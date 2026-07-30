@@ -67,9 +67,9 @@ chezmoi --source /chezmoi add "$HOME/<config-path>"
 devimage-chezmoi
 ```
 
-- 若 bind mount 在 rootless Podman 下不可由 `user` 写入，提醒用户直接编辑宿主 source，或使用 `sudoedit /chezmoi/<source-path>`；不要擅自递归 `chown` 或 `chmod` 挂载目录。
+- 若 bind mount 在 rootless Podman 下不可由 `user` 写入，确认容器是否按运行文档同时使用 `--userns keep-id:uid=1000,gid=1000` 和 `--user 0:0`，将当前宿主用户映射为镜像内的 `user`，同时让入口以容器 root 启动。不要要求宿主用户改成 UID/GID `1000:1000`，也不要擅自递归 `chown` 或 `chmod` 挂载目录。
 - 需要同时重新应用 root 和 user 配置时执行 `sudo devimage-chezmoi --all`。
-- 只持久化适合由 chezmoi 管理的配置。添加 token、私钥或其他 secret 前先征得用户同意，并优先使用 chezmoi 的加密或模板机制。
+- 只持久化适合由 chezmoi 管理的配置。添加 token、私钥或其他 secret 前先征得用户同意，遵循仓库文档使用 age 加密或 secret manager 模板；不要用 `--secrets ignore`、`--force` 或关闭扫描来保存明文 secret，也不要把 age identity 放进 `/chezmoi`。
 
 ## 准备 Git 与 SSH
 

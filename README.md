@@ -7,18 +7,21 @@
 
 ## 快速开始
 
-需要预先安装 Podman；如需使用示例编排文件，还需安装 Podman Compose。
+需要预先安装 Podman。进入需要开发的宿主项目后：
 
 ```sh
-podman build -t devimage .
-
-podman run --name dev -it \
+mkdir -p "$HOME/.devimage"
+podman pull azotegwei/devimage:latest
+podman run --name dev -d \
   --network host \
+  --userns keep-id:uid=1000,gid=1000 \
+  --user 0:0 \
   -v "$PWD:/coding" \
-  devimage
+  -v "$HOME/.devimage:/chezmoi" \
+  azotegwei/devimage:latest
 ```
 
-容器启动后会自动连接共享 tmux 会话。使用 `Ctrl-b d` 可断开当前客户端，同时保留容器及其中的进程。
+入口只在后台创建共享 tmux 会话，不占用容器控制台。通过 SSH 或 `podman exec` 进入 `user` 的交互式 fish 时会自动连接该会话；使用 `Ctrl-b d` 可断开当前客户端，同时保留容器及其中的进程。需要避开宿主 tmux 时，可执行 `tmux_prefix C-a` 一键修改容器内前缀。
 
 另开终端后，可以通过 SSH 或 Podman 重新进入：
 
@@ -27,7 +30,9 @@ ssh -p 16022 user@127.0.0.1
 podman exec -it dev fish
 ```
 
-如需加载 OpenCode、Crush、API key、skills、agents 等个人配置，可将 chezmoi source 挂载到 `/chezmoi`。完整配置方法见下方文档。
+需要使用宿主 SSH Agent 时，把登录命令改为 `ssh -A -p 16022 user@127.0.0.1`。账户密码为空，出现密码提示时直接按 Enter。
+
+完整的首次使用、tmux、配置持久化和排障流程见[快速上手指南](docs/quick-start.md)。
 
 ## 推荐安装开发 Skill
 
@@ -41,7 +46,9 @@ podman exec -it dev fish
 
 ## 文档
 
-- [构建与 chezmoi 配置](docs/build-and-config.md)：代理、构建参数、共享配置及手动应用方式
+- [快速上手](docs/quick-start.md)：从启动容器到 SSH、tmux、持久化和常见问题
+- [构建与 chezmoi 配置](docs/build-and-config.md)：代理、共享配置、age 加密 secret 及手动应用方式
+- [Docker 用户指南](docs/docker.md)：host/bridge 网络、bind mount 权限和 secret 挂载
 - [定制单层镜像](docs/customize-image.md)：覆盖 rootfs、迁移 SSH host keys 和验证 layer
 - [运行、SSH 与安全](docs/runtime-and-security.md)：前后台运行、Compose、tmux、SSH 登录和安全边界
 - [GitHub 自动化](docs/github-automation.md)：发布 Docker Hub 镜像、配置 PAT 和清理旧标签

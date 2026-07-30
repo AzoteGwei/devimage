@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ -n ${SSH_AUTH_SOCK:-} ]]; then
+    readonly stable_socket="/run/user/$(id -u)/devimage-ssh-agent.sock"
+    ln -sfn -- "${SSH_AUTH_SOCK}" "${stable_socket}"
+fi

@@ -18,8 +18,8 @@ RUN curl -fsSL "https://archlinux.org/mirrorlist/?country=$GEO_MIRROR&protocol=h
                           bash fish gcc clang lld lldb gdb libc++ polly zig distcc \
                           splint tcc sdcc git musl binutils fasm nasm yasm make sudo \
                           meson ninja zig python opencode python-uv nodejs pnpm yarn  \
-                          base-devel yay tmux chezmoi openai-codex  && \
-    useradd --create-home --shell /usr/bin/fish user && \
+                          base-devel yay tmux chezmoi openai-codex nano vim less kitty-terminfo && \
+    useradd --uid 1000 --user-group --create-home --shell /usr/bin/fish user && \
     passwd --delete user && \
     passwd --delete root && \
     printf 'user ALL=(ALL:ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/user && \
@@ -30,10 +30,13 @@ RUN curl -fsSL "https://archlinux.org/mirrorlist/?country=$GEO_MIRROR&protocol=h
     install --owner=root --group=root --mode=0755 /tmp/image-configs/entry.sh /entry.sh && \
     install --owner=root --group=root --mode=0755 /tmp/image-configs/usr/local/bin/devimage-chezmoi /usr/local/bin/devimage-chezmoi && \
     install --owner=root --group=root --mode=0755 /tmp/image-configs/usr/local/bin/ssh_public /usr/local/bin/ssh_public && \
+    install --owner=root --group=root --mode=0755 /tmp/image-configs/usr/local/bin/tmux_prefix /usr/local/bin/tmux_prefix && \
     install --owner=root --group=root --mode=0644 /tmp/image-configs/etc/ssh/sshd_config /etc/ssh/sshd_config && \
+    install --owner=root --group=root --mode=0755 /tmp/image-configs/etc/ssh/sshrc /etc/ssh/sshrc && \
     install --owner=root --group=root --mode=0644 /tmp/image-configs/etc/pam.d/sshd /etc/pam.d/sshd && \
     install --owner=root --group=root --mode=0644 /tmp/image-configs/etc/pam.d/chsh /etc/pam.d/chsh && \
     install --owner=root --group=root --mode=0644 /tmp/image-configs/etc/fish/conf.d/coding.fish /etc/fish/conf.d/coding.fish && \
+    install --owner=root --group=root --mode=0644 /tmp/image-configs/etc/tmux.conf /etc/tmux.conf && \
     install --owner=root --group=root --mode=0600 /tmp/image-configs/etc/ssh/ssh_host_ed25519_key /etc/ssh/ssh_host_ed25519_key && \
     install --owner=root --group=root --mode=0600 /tmp/image-configs/etc/ssh/ssh_host_rsa_key /etc/ssh/ssh_host_rsa_key && \
     install --directory --owner=user --group=user --mode=0755 /coding && \

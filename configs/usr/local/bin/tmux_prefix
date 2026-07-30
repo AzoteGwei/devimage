@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+    echo "usage: tmux_prefix <key|default>" >&2
+    exit 2
+fi
+
+prefix=$1
+if [[ ${prefix} == default ]]; then
+    prefix=C-b
+fi
+
+if [[ ! ${prefix} =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]]; then
+    echo "tmux_prefix: unsupported key name: ${prefix}" >&2
+    exit 2
+fi
+
+readonly config_dir=${HOME}/.config/devimage
+readonly config_file=${config_dir}/tmux.conf
+mkdir -p -- "${config_dir}"
+
+# Let tmux validate the key before persisting it.
+tmux set-option -g prefix "${prefix}"
+tmux bind-key "${prefix}" send-prefix
+printf 'set-option -g prefix %s\nbind-key %s send-prefix\n' \
+    "${prefix}" "${prefix}" > "${config_file}"
+
+echo "tmux prefix set to ${prefix}"
