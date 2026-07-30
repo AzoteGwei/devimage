@@ -1,0 +1,8 @@
+# /etc/pam.d/sshd
+
+auth       sufficient   pam_permit.so
+
+account    sufficient   pam_permit.so
+
+password   required     pam_deny.so
+session    required     pam_permit.so

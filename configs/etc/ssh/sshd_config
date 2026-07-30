@@ -1,0 +1,42 @@
+# Include drop-in configurations
+Include /etc/ssh/sshd_config.d/*.conf
+
+Port 16022
+AddressFamily inet
+ListenAddress 127.0.0.1
+PidFile /run/sshd.pid
+
+HostKey /etc/ssh/ssh_host_ed25519_key
+HostKey /etc/ssh/ssh_host_rsa_key
+HostKeyAlgorithms ssh-ed25519,rsa-sha2-256
+
+SyslogFacility AUTH
+LogLevel INFO
+
+LoginGraceTime 2m
+PermitRootLogin yes
+StrictModes no
+MaxAuthTries 50
+MaxSessions 10
+
+TCPKeepAlive yes
+ClientAliveInterval 5
+ClientAliveCountMax 60
+
+PubkeyAuthentication no
+AuthorizedKeysFile none
+
+UsePAM yes
+PasswordAuthentication yes
+KbdInteractiveAuthentication yes
+PermitEmptyPasswords yes
+
+UseDNS no
+GSSAPIAuthentication no
+KerberosAuthentication no
+
+AllowAgentForwarding yes
+AllowTcpForwarding yes
+X11Forwarding no
+
+Subsystem sftp /usr/lib/ssh/sftp-server

@@ -1,0 +1,8 @@
+# syntax=docker/dockerfile:1.4
+
+ARG BASE_IMAGE=azotegwei/devimage:latest
+FROM ${BASE_IMAGE}
+
+RUN --mount=type=bind,source=.,target=/mnt/devimage-customize,ro \
+    /usr/bin/bash /mnt/devimage-customize/customize.sh \
+        /mnt/devimage-customize/customize/rootfs

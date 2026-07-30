@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+readonly config=/etc/ssh/sshd_config
+readonly pid_file=/run/sshd.pid
+readonly block_begin='# BEGIN devimage ssh_public'
+readonly block_end='# END devimage ssh_public'
+
+if (( EUID != 0 )); then
+    exec /usr/bin/sudo -- "$0" "$@"
+fi
+
+additional_networks=()
+if (( $# > 0 )); then
+    validated=$(
+        /usr/bin/python - "$@" <<'PY'
+import ipaddress
+import sys
+
+for value in sys.argv[1:]:
+    if "/" not in value:
+        raise SystemExit(f"ssh_public: expected an IPv4 CIDR, got: {value}")
+    try:
+        network = ipaddress.ip_network(value, strict=False)
+    except ValueError as error:
+        raise SystemExit(f"ssh_public: invalid CIDR {value}: {error}") from error
+    if network.version != 4:
+        raise SystemExit(f"ssh_public: only IPv4 CIDRs are supported: {value}")
+    print(network)
+PY
+    )
+    mapfile -t additional_networks <<< "$validated"
+fi
+
+allowed_networks=(
+    127.0.0.1
+    10.88.0.0/16
+    172.17.0.0/16
+    "${additional_networks[@]}"
+)
+
+address_pattern='*'
+for network in "${allowed_networks[@]}"; do
+    address_pattern+=",!${network}"
+done
+
+candidate=$(mktemp /tmp/sshd_config.ssh_public.XXXXXX)
+backup=$(mktemp /tmp/sshd_config.ssh_public.backup.XXXXXX)
+trap 'rm -f -- "$candidate" "$backup"' EXIT
+cp -a -- "$config" "$backup"
+
+awk \
+    -v block_begin="$block_begin" \
+    -v block_end="$block_end" '
+    $0 == block_begin { managed = 1; next }
+    $0 == block_end { managed = 0; next }
+    managed { next }
+    /^[[:space:]]*ListenAddress[[:space:]]+/ {
+        if (!listen_seen) {
+            print "ListenAddress 0.0.0.0"
+        }
+        listen_seen = 1
+        next
+    }
+    { print }
+    END {
+        if (!listen_seen) {
+            exit 42
+        }
+    }
+' "$config" > "$candidate"
+
+printf '\n%s\nMatch Address %s\n    DenyUsers *\n%s\n' \
+    "$block_begin" "$address_pattern" "$block_end" >> "$candidate"
+
+/usr/bin/sshd -t -f "$candidate"
+install --owner=root --group=root --mode=0644 "$candidate" "$config"
+
+restart_ok=false
+if [[ -s "$pid_file" ]]; then
+    master_pid=$(<"$pid_file")
+    if [[ "$master_pid" =~ ^[0-9]+$ ]] && kill -0 "$master_pid" 2>/dev/null; then
+        kill -HUP "$master_pid"
+        sleep 0.2
+        if kill -0 "$master_pid" 2>/dev/null; then
+            restart_ok=true
+        fi
+    fi
+else
+    if /usr/bin/sshd -e; then
+        restart_ok=true
+    fi
+fi
+
+if [[ "$restart_ok" != true ]]; then
+    install --owner=root --group=root --mode=0644 "$backup" "$config"
+    if [[ ! -s "$pid_file" ]] || ! kill -0 "$(<"$pid_file")" 2>/dev/null; then
+        /usr/bin/sshd -e || true
+    fi
+    echo "ssh_public: failed to restart sshd; restored the previous configuration" >&2
+    exit 1
+fi
+
+echo "sshd now listens on 0.0.0.0 and allows these source networks:"
+printf '  %s\n' "${allowed_networks[@]}"

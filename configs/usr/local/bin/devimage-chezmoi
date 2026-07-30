@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+readonly source_dir=${DEVIMAGE_CHEZMOI_DIR:-/chezmoi}
+
+usage() {
+    echo "usage: devimage-chezmoi [--all]" >&2
+}
+
+apply_for() (
+    local account=$1
+    local home uid gid staged
+
+    home=$(getent passwd "${account}" | cut -d: -f6)
+    uid=$(id -u "${account}")
+    gid=$(id -g "${account}")
+    staged=$(mktemp -d "/tmp/devimage-chezmoi.${account}.XXXXXX")
+
+    trap 'rm -rf -- "${staged}"' EXIT
+    cp -a -- "${source_dir}/." "${staged}/"
+    chown -R "${uid}:${gid}" "${staged}"
+    chmod 0700 "${staged}"
+
+    if [[ ${account} == root ]]; then
+        HOME=${home} /usr/bin/chezmoi --source "${staged}" --destination "${home}" apply
+    else
+        /usr/bin/sudo --user="${account}" --set-home \
+            /usr/bin/chezmoi --source "${staged}" --destination "${home}" apply
+    fi
+)
+
+skip_without_source() {
+    if [[ ! -d ${source_dir} ]]; then
+        echo "devimage-chezmoi: ${source_dir} is not mounted; skipping" >&2
+        exit 0
+    fi
+}
+
+case ${1:-} in
+    "")
+        skip_without_source
+        if (( EUID != 0 )); then
+            export DEVIMAGE_CHEZMOI_DIR=${source_dir}
+            exec /usr/bin/sudo --preserve-env=DEVIMAGE_CHEZMOI_DIR \
+                /usr/local/bin/devimage-chezmoi --account "$(id -un)"
+        fi
+        apply_for root
+        ;;
+    --all)
+        if (( EUID != 0 )); then
+            echo "devimage-chezmoi: --all requires root" >&2
+            exit 1
+        fi
+        skip_without_source
+        apply_for root
+        apply_for user
+        ;;
+    --account)
+        if (( EUID != 0 )) || [[ $# -ne 2 ]]; then
+            usage
+            exit 2
+        fi
+        skip_without_source
+        apply_for "$2"
+        ;;
+    *)
+        usage
+        exit 2
+        ;;
+esac

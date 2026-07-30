@@ -1,0 +1,11 @@
+services:
+  devimage:
+    image: azotegwei/devimage:latest
+    container_name: dev
+    network_mode: host
+    stdin_open: true
+    tty: true
+    restart: unless-stopped
+    volumes:
+      - ./src:/coding
+      - ${HOME}/.devimage:/chezmoi

@@ -1,0 +1,86 @@
+name: Prune old images
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Delete the listed tags instead of previewing them
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prune-devimage
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Find and prune old tags
+        shell: bash
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+
+          auth_payload=$(jq -n \
+            --arg username "azotegwei" \
+            --arg password "$DOCKERHUB_TOKEN" \
+            '{username: $username, password: $password}')
+          hub_token=$(curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Content-Type: application/json" \
+            --data "$auth_payload" \
+            "https://hub.docker.com/v2/users/login" | jq -er '.token')
+          echo "::add-mask::$hub_token"
+
+          tags=()
+          next_url="https://hub.docker.com/v2/namespaces/azotegwei/repositories/devimage/tags?page_size=100"
+          while [[ -n "$next_url" ]]; do
+            response=$(curl --fail-with-body --silent --show-error \
+              --header "Authorization: Bearer $hub_token" \
+              "$next_url")
+            jq -e '
+              (.results | type == "array") and
+              (all(.results[]; .name | type == "string")) and
+              (.next == null or (.next | type == "string"))
+            ' <<< "$response" > /dev/null
+            mapfile -t page_tags < <(jq -r '.results[].name' <<< "$response")
+            tags+=("${page_tags[@]}")
+            next_url=$(jq -r '.next // ""' <<< "$response")
+          done
+
+          mapfile -t version_tags < <(
+            printf '%s\n' "${tags[@]}" \
+              | awk '/^[0-9]{8}T[0-9]{4}$/' \
+              | LC_ALL=C sort --reverse
+          )
+
+          if (( ${#version_tags[@]} <= 3 )); then
+            echo "No old timestamp tags to delete."
+            exit 0
+          fi
+
+          old_tags=("${version_tags[@]:3}")
+          echo "Keeping timestamp tags:"
+          printf '  %s\n' "${version_tags[@]:0:3}"
+          echo "Old timestamp tags:"
+          printf '  %s\n' "${old_tags[@]}"
+
+          if [[ "$CONFIRM" != "true" ]]; then
+            echo "Preview only. Run this workflow with confirm=true to delete these tags."
+            exit 0
+          fi
+
+          for tag in "${old_tags[@]}"; do
+            echo "Deleting azotegwei/devimage:$tag"
+            curl --fail-with-body --silent --show-error \
+              --request DELETE \
+              --header "Authorization: Bearer $hub_token" \
+              "https://hub.docker.com/v2/namespaces/azotegwei/repositories/devimage/tags/$tag"
+          done
