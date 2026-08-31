@@ -1,0 +1,20 @@
+services:
+  paseo:
+    image: azotegwei/devimage:paseo-full
+    container_name: paseo
+    network_mode: host
+    userns_mode: "keep-id:uid=1000,gid=1000"
+    user: "0:0"
+    stdin_open: true
+    tty: true
+    restart: unless-stopped
+    environment:
+      PASEO_LISTEN: "127.0.0.1:6767"
+      PASEO_WEB_UI_ENABLED: "true"
+#      PASEO_PASSWORD: change-me
+      PASEO_LOG_FORMAT: json
+      PASEO_LOG_LEVEL: info
+    volumes:
+      - ./src:/coding
+      - ${HOME}/.devimage:/chezmoi
+      - ${HOME}/.paseo:/home/user/.paseo

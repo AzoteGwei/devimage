@@ -113,11 +113,11 @@ chezmoi --source /chezmoi add ~/.config/devimage/tmux.conf
 devimage-chezmoi
 ```
 
-不要把私钥、明文 token 或项目构建产物直接加入 `/chezmoi`。包含 API Key 的文件应使用 age 加密，不能用 `--secrets ignore` 绕过 chezmoi 的扫描器；完整步骤见[构建与 chezmoi 配置](build-and-config.md)。Docker 用户参见[Docker 用户指南](docker.md)。
+Docker 用户参见[Docker 用户指南](docker.md)。
 
 ## 管理容器
 
-需要同时提供 paseo 客户端访问服务时，可将启动命令中的镜像替换为 `azotegwei/devimage:paseo-full`，并额外映射 `127.0.0.1:6767:6767`。该变体仍保留 SSH/tmux 的 `16022` 端口。
+需要同时提供 paseo 客户端访问服务时，使用专用的 [paseo-compose.yml](../paseo-compose.yml)；镜像选择、监听地址、数据持久化和环境变量见[构建与 chezmoi 配置中的 Paseo 配置](build-and-config.md#paseo-配置)。该变体仍保留 SSH/tmux 的 `16022` 端口。
 
 ```sh
 podman stop dev          # 停止

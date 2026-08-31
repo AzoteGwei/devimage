@@ -34,7 +34,7 @@ CONTAINER_ENGINE=docker IMAGE_PREFIX=my-devimage scripts/build.sh full
 | `paseo-base-zh` | `paseo-base` | 只替换为中国镜像 | 中国大陆的 paseo 基础镜像 |
 | `paseo-full` | `full` | paseo CLI/server，额外监听 `6767` | 完整工具链 + paseo 服务 |
 
-所有变体都保留 `user` UID/GID 1000、`/coding`、`/chezmoi` 和 SSH `16022`。只有 paseo 变体会把 `/usr/local/bin/paseo-entry` 设为入口，并同时启动现有开发入口和 paseo server。
+所有变体都保留 `user` UID/GID 1000、`/coding`、`/chezmoi` 和 SSH `16022`。只有 paseo 变体会把 `/paseo-entry.sh` 设为入口，并同时启动现有开发入口和 paseo server。
 
 如果宿主代理监听 `127.0.0.1:7890`，不能把该地址原样传入构建容器，因为容器中的 `127.0.0.1` 指向容器自身。Podman 可通过宿主别名访问代理：
 
@@ -72,9 +72,56 @@ GEO_MIRROR=JP ARCHLINUXCN_SERVER='https://repo.archlinuxcn.org/$arch' \
   IMAGE_PREFIX=devimage-jp scripts/build.sh base
 ```
 
+## Paseo 配置
+
+`paseo-base`、`paseo-base-zh` 和 `paseo-full` 会同时启动 paseo server、SSH 和 tmux。server 默认监听 `0.0.0.0:6767`；本机使用时建议改为 `127.0.0.1:6767`，避免服务被局域网或其他容器访问。可直接使用仓库提供的 [paseo-compose.yml](../paseo-compose.yml)：
+
+```sh
+mkdir -p src "$HOME/.devimage" "$HOME/.paseo"
+podman compose -f paseo-compose.yml up -d
+```
+
+该示例使用 host network，SSH 位于 `127.0.0.1:16022`，paseo Web/API 位于 `http://127.0.0.1:6767`，并将 paseo 数据保存到宿主的 `$HOME/.paseo`。`PASEO_HOME` 不只是静态配置目录，还包含 `agents/` 等运行状态，因此不应直接放进 `/chezmoi` source；其中的 `~/.paseo/config.json` 仍可由 chezmoi 管理，并在容器启动时应用到这个持久化目录。进入开发 shell 仍使用：
+
+```sh
+ssh -A -p 16022 user@127.0.0.1
+```
+
+启动后可检查容器健康状态和 paseo health endpoint：
+
+```sh
+podman inspect --format '{{.State.Health.Status}}' paseo
+curl http://127.0.0.1:6767/api/health
+```
+
+可通过环境变量覆盖镜像内的默认值：
+
+- `PASEO_HOME`：paseo 数据目录，默认 `/home/user/.paseo`
+- `PASEO_LISTEN`：监听地址，默认 `0.0.0.0:6767`
+- `PASEO_WEB_UI_ENABLED`：是否启用 Web UI，默认 `true`
+- `PASEO_LOG_FORMAT`：日志格式，默认 `json`
+- `PASEO_LOG_LEVEL`：日志级别，默认 `info`
+
+覆盖 `PASEO_HOME` 时，应同步修改 `paseo-compose.yml` 中对应的容器挂载路径，否则数据不会写入预期的持久化目录。
+
+构建 paseo 镜像时可用 `PASEO_VERSION` 固定 npm 包版本；不设置时安装最新版本：
+
+```sh
+PASEO_VERSION='<published-version>' scripts/build.sh paseo-full
+```
+
+停止或查看日志：
+
+```sh
+podman compose -f paseo-compose.yml stop
+podman compose -f paseo-compose.yml logs -f
+```
+
 ## Chezmoi 配置
 
-容器把 `/chezmoi` 当作标准 chezmoi source。启动时会分别为 root 和 user 执行一次 apply；API key、skills、agents 和其他配置的目标路径均由 chezmoi source 自身决定。
+容器把 `/chezmoi` 当作标准 chezmoi source。启动时会分别为 root 和 user 执行一次 apply；skills、agents 和其他配置的目标路径均由 chezmoi source 自身决定。
+
+镜像预置的 `/root/.config/chezmoi/chezmoi.toml` 和 `/home/user/.config/chezmoi/chezmoi.toml` 都将 `sourceDir` 固定为 `/chezmoi`，并将 `add.secrets` 设为 `ignore`，因此两个账户直接运行 chezmoi 时使用同一 source 且不会输出扫描警告。
 
 在宿主 home 下维护一份共享 source：
 
@@ -106,64 +153,6 @@ volumes:
 podman exec dev devimage-chezmoi --all
 podman exec --user user dev devimage-chezmoi
 ```
-
-## 加密 API Key 等 Secret
-
-不要使用 `--secrets ignore`、`--force` 或关闭扫描来把明文 API Key 加入 source。chezmoi 的 secret scanner 拒绝或警告，说明目标文件应加密或改为从密码管理器模板读取。最直接的本地方案是使用内置 age 加密。
-
-先在宿主生成 age identity。该文件就是解密私钥，只保存在宿主，不能放进 `/chezmoi`、Git 仓库或容器镜像：
-
-```sh
-mkdir -p "$HOME/.config/chezmoi"
-chezmoi age-keygen -o "$HOME/.config/chezmoi/devimage-age.txt"
-chmod 600 "$HOME/.config/chezmoi/devimage-age.txt"
-AGE_RECIPIENT=$(chezmoi age-keygen -y "$HOME/.config/chezmoi/devimage-age.txt")
-```
-
-创建两个不含私钥内容的 chezmoi 配置。宿主配置用于添加和编辑加密文件，容器配置用于启动时解密；它们只记录 identity 路径和公开的 recipient：
-
-```sh
-printf 'encryption = "age"\n[age]\n    identity = "%s"\n    recipient = "%s"\n' \
-  "$HOME/.config/chezmoi/devimage-age.txt" \
-  "$AGE_RECIPIENT" > "$HOME/.config/chezmoi/devimage-host.toml"
-printf 'encryption = "age"\n[age]\n    identity = "/run/secrets/devimage-age.txt"\n    recipient = "%s"\n' \
-  "$AGE_RECIPIENT" > "$HOME/.config/chezmoi/devimage.toml"
-```
-
-添加包含 API Key 的完整配置文件时显式使用 `--encrypt`。source 中生成的是 `encrypted_*.age`，不是明文：
-
-```sh
-chezmoi --source "$HOME/.devimage" \
-  --config "$HOME/.config/chezmoi/devimage-host.toml" \
-  add --encrypt "$HOME/.config/opencode/opencode.json"
-```
-
-后续查看或编辑加密文件也使用宿主配置，例如：
-
-```sh
-chezmoi --source "$HOME/.devimage" \
-  --config "$HOME/.config/chezmoi/devimage-host.toml" \
-  edit --apply "$HOME/.config/opencode/opencode.json"
-```
-
-检查 source 后再提交或同步：
-
-```sh
-chezmoi --source "$HOME/.devimage" managed
-rg 'sk-|api[_-]?key|token' "$HOME/.devimage"
-```
-
-扫描命令只能作为额外检查，不能证明 source 中完全没有 secret。`devimage-host.toml` 和 `devimage.toml` 不包含 secret，但通常也无需提交。绝对不要提交 `devimage-age.txt`；丢失它也意味着无法恢复已加密配置，应在安全位置备份。
-
-启动容器时额外挂载 identity 和配置，并告诉入口使用它：
-
-```sh
--v "$HOME/.config/chezmoi/devimage-age.txt:/run/secrets/devimage-age.txt:ro" \
--v "$HOME/.config/chezmoi/devimage.toml:/run/secrets/devimage-chezmoi.toml:ro" \
--e DEVIMAGE_CHEZMOI_CONFIG=/run/secrets/devimage-chezmoi.toml
-```
-
-`devimage-chezmoi` 会把这个配置传给 root 和 user 两次 apply。也可使用 1Password、Bitwarden 等 chezmoi secret manager 模板，但相应 CLI 和登录会话必须在容器启动 apply 前可用；无人值守启动时，age 文件通常更直接。
 
 可用 `DEVIMAGE_CHEZMOI_DIR=/other/source` 覆盖默认 source，`DEVIMAGE_CHEZMOI_CONFIG=/other/chezmoi.toml` 指定额外配置。chezmoi source 可能包含可执行脚本，并会分别以 root 和 user 身份运行，因此只能挂载可信内容。
 

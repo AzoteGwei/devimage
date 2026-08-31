@@ -101,7 +101,7 @@ ssh -A -p 16022 user@127.0.0.1
 
 ## 安全边界
 
-`paseo-base` 和 `paseo-full` 会额外启动 paseo server，并监听 `6767`。如需 bridge 网络访问，应像 SSH 一样只绑定到受控回环地址或可信网络，不要直接暴露到公网。
+`paseo-base` 和 `paseo-full` 会额外启动 paseo server，并监听 `6767`。如需 bridge 网络访问，应像 SSH 一样只绑定到受控回环地址或可信网络，不要直接暴露到公网。镜像参数、回环监听和数据持久化见[Paseo 配置](build-and-config.md#paseo-配置)。
 
 该镜像仅用于受控的开发环境。它有意采用以下配置：
 

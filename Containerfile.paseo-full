@@ -31,11 +31,9 @@ RUN npm config set registry "$NPM_MIRROR" --location=global && \
     mkdir -p "$PASEO_HOME" "$CLAUDE_CONFIG_DIR" "$CODEX_HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" && \
     chown -R user:user /home/user
 
-COPY configs/paseo-entry.sh /usr/local/bin/paseo-entry
-RUN chmod 0755 /usr/local/bin/paseo-entry
 EXPOSE 16022 6767
 WORKDIR /coding
 VOLUME [ "/coding" ]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD node -e "const m=(process.env.PASEO_LISTEN||'0.0.0.0:6767').match(/:(\\d+)$/); const p=m?Number(m[1]):6767; require('http').get({hostname:'127.0.0.1',port:p,path:'/api/health'},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
-ENTRYPOINT ["/usr/local/bin/paseo-entry"]
+ENTRYPOINT ["/paseo-entry.sh"]

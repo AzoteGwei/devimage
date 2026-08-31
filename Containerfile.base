@@ -32,9 +32,14 @@ RUN install --owner=root --group=root --mode=0755 /tmp/image-configs/usr/local/b
     chsh --shell /usr/bin/fish root && \
     install --directory --owner=root --group=root --mode=0755 /etc/ssh /etc/pam.d && \
     install --owner=root --group=root --mode=0755 /tmp/image-configs/entry.sh /entry.sh && \
+    install --owner=root --group=root --mode=0755 /tmp/image-configs/paseo-entry.sh /paseo-entry.sh && \
     install --owner=root --group=root --mode=0755 /tmp/image-configs/usr/local/bin/devimage-chezmoi /usr/local/bin/devimage-chezmoi && \
     install --owner=root --group=root --mode=0755 /tmp/image-configs/usr/local/bin/ssh_public /usr/local/bin/ssh_public && \
     install --owner=root --group=root --mode=0755 /tmp/image-configs/usr/local/bin/tmux_prefix /usr/local/bin/tmux_prefix && \
+    install --directory --owner=root --group=root --mode=0755 /root/.config/chezmoi && \
+    install --directory --owner=user --group=user --mode=0755 /home/user/.config/chezmoi && \
+    install --owner=root --group=root --mode=0644 /tmp/image-configs/root/.config/chezmoi/chezmoi.toml /root/.config/chezmoi/chezmoi.toml && \
+    install --owner=user --group=user --mode=0644 /tmp/image-configs/home/user/.config/chezmoi/chezmoi.toml /home/user/.config/chezmoi/chezmoi.toml && \
     install --owner=root --group=root --mode=0644 /tmp/image-configs/etc/ssh/sshd_config /etc/ssh/sshd_config && \
     install --owner=root --group=root --mode=0755 /tmp/image-configs/etc/ssh/sshrc /etc/ssh/sshrc && \
     install --owner=root --group=root --mode=0644 /tmp/image-configs/etc/pam.d/sshd /etc/pam.d/sshd && \

@@ -89,29 +89,19 @@ docker build \
 
 这个 layer 会因 home 内文件的所有权变化产生 copy-up，也可能让同 GID 的组变成非唯一组，所以只作为 ACL 不适用时的 fallback。运行时仍保留 `--user 0:0`，入口会自行以名称切换到修改后的 `user`。
 
-## 加密配置和 Secret
-
-Docker 使用与[构建与 chezmoi 配置](build-and-config.md)相同的 age 方案。在 `docker run` 中追加：
-
-```sh
--v "$HOME/.config/chezmoi/devimage-age.txt:/run/secrets/devimage-age.txt:ro" \
--v "$HOME/.config/chezmoi/devimage.toml:/run/secrets/devimage-chezmoi.toml:ro" \
--e DEVIMAGE_CHEZMOI_CONFIG=/run/secrets/devimage-chezmoi.toml
-```
-
-不要用 Dockerfile `COPY`、`ARG` 或 `ENV` 写入 API Key；这些值可能进入镜像层、构建记录或容器 metadata。适合运行时环境变量而非配置文件的 secret，也可使用 Docker Compose secrets，但应用本身必须支持从挂载文件读取。
-
 ## 管理容器
 
-需要 paseo 服务时，将镜像替换为 `azotegwei/devimage:paseo-full`（或较轻的 `paseo-base`）。除现有 SSH/tmux 端口 `16022` 外，paseo Web/API 监听 `6767`：
+需要 paseo 服务时，将镜像替换为 `azotegwei/devimage:paseo-full`（或较轻的 `paseo-base`）。仓库的 [paseo-compose.yml](../paseo-compose.yml) 使用 Podman `keep-id`，Docker 用户应参考其环境变量和挂载，但继续使用本节的 Docker 参数。除现有 SSH/tmux 端口 `16022` 外，paseo Web/API 监听 `6767`：
 
 ```sh
+mkdir -p "$HOME/.paseo"
 docker run --name dev -d \
   --user 0:0 \
   -p 127.0.0.1:16022:16022 \
   -p 127.0.0.1:6767:6767 \
   -v "$PWD:/coding" \
   -v "$HOME/.devimage:/chezmoi" \
+  -v "$HOME/.paseo:/home/user/.paseo" \
   azotegwei/devimage:paseo-full
 ```
 

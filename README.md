@@ -49,13 +49,14 @@ podman exec -it dev fish
 ## 文档
 
 - [快速上手](docs/quick-start.md)：从启动容器到 SSH、tmux、持久化和常见问题
-- [构建与 chezmoi 配置](docs/build-and-config.md)：代理、共享配置、age 加密 secret 及手动应用方式
-- [Docker 用户指南](docs/docker.md)：host/bridge 网络、bind mount 权限和 secret 挂载
+- [构建与 chezmoi 配置](docs/build-and-config.md)：代理、共享配置及手动应用方式
+- [Paseo 配置](docs/build-and-config.md#paseo-配置)：镜像选择、服务参数、数据持久化和专用 Compose
+- [Docker 用户指南](docs/docker.md)：host/bridge 网络与 bind mount 权限
 - [定制单层镜像](docs/customize-image.md)：覆盖定制文件、设置权限、删除基础文件、迁移 SSH host keys 和验证 layer
 - [运行、SSH 与安全](docs/runtime-and-security.md)：前后台运行、Compose、tmux、SSH 登录和安全边界
 - [GitHub 自动化](docs/github-automation.md)：发布 Docker Hub 镜像、配置 PAT 和清理旧标签
 
-示例编排配置见 [compose.yml](compose.yml)。
+示例编排配置见 [compose.yml](compose.yml)；paseo 配置见 [paseo-compose.yml](paseo-compose.yml)。
 
 ## 免责声明
 

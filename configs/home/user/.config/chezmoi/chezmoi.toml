@@ -1,0 +1,4 @@
+sourceDir = "/chezmoi"
+
+[add]
+secrets = "ignore"
