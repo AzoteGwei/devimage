@@ -1,0 +1,3 @@
+ARG BASE_IMAGE=azotegwei/devimage:base
+FROM ${BASE_IMAGE}
+RUN pacman -S --noconfirm --needed rust cargo zig go && pacman -Scc --noconfirm

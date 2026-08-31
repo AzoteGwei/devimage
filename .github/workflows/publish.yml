@@ -31,7 +31,23 @@ jobs:
           username: azotegwei
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build and push image
+      - name: Build and push base image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Containerfile.base
+          platforms: linux/amd64
+          push: true
+          tags: |
+            azotegwei/devimage:base-${{ steps.image.outputs.tag }}
+            azotegwei/devimage:base
+          build-args: |
+            GEO_MIRROR=US
+            ARCHLINUXCN_SERVER=https://repo.archlinuxcn.org/$arch
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push full image
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -43,6 +59,58 @@ jobs:
             ARCHLINUXCN_SERVER=https://mirrors.xtom.us/archlinuxcn/$arch
           tags: |
             azotegwei/devimage:${{ steps.image.outputs.tag }}
+            azotegwei/devimage:full
             azotegwei/devimage:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Build and push Chinese base variant
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Containerfile.base-zh
+          platforms: linux/amd64
+          push: true
+          tags: |
+            azotegwei/devimage:base-zh-${{ steps.image.outputs.tag }}
+            azotegwei/devimage:base-zh
+
+      - name: Build and push paseo variants
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Containerfile.paseo-base
+          platforms: linux/amd64
+          push: true
+          tags: |
+            azotegwei/devimage:paseo-base-${{ steps.image.outputs.tag }}
+            azotegwei/devimage:paseo-base
+          build-args: |
+            BASE_IMAGE=azotegwei/devimage:base
+            NPM_MIRROR=https://registry.npmjs.org/
+
+      - name: Build and push paseo Chinese base variant
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Containerfile.paseo-base-zh
+          platforms: linux/amd64
+          push: true
+          tags: |
+            azotegwei/devimage:paseo-base-zh-${{ steps.image.outputs.tag }}
+            azotegwei/devimage:paseo-base-zh
+          build-args: |
+            BASE_IMAGE=azotegwei/devimage:paseo-base
+
+      - name: Build and push paseo full variant
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Containerfile.paseo-full
+          platforms: linux/amd64
+          push: true
+          tags: |
+            azotegwei/devimage:paseo-full-${{ steps.image.outputs.tag }}
+            azotegwei/devimage:paseo-full
+          build-args: |
+            BASE_IMAGE=azotegwei/devimage:latest

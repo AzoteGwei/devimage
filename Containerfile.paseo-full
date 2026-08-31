@@ -1,0 +1,41 @@
+ARG BASE_IMAGE=azotegwei/devimage:full
+ARG PASEO_VERSION=
+ARG NPM_MIRROR=https://registry.npmjs.org/
+FROM ${BASE_IMAGE}
+
+ARG PASEO_VERSION
+ARG NPM_MIRROR
+ENV PASEO_HOME=/home/user/.paseo \
+    PASEO_LISTEN=0.0.0.0:6767 \
+    PASEO_WEB_UI_ENABLED=true \
+    PASEO_LOG_FORMAT=json \
+    PASEO_LOG_LEVEL=info \
+    CLAUDE_CONFIG_DIR=/home/user/.claude \
+    CODEX_HOME=/home/user/.codex \
+    XDG_CONFIG_HOME=/home/user/.config \
+    XDG_DATA_HOME=/home/user/.local/share \
+    XDG_STATE_HOME=/home/user/.local/state \
+    XDG_CACHE_HOME=/home/user/.cache \
+    ONNXRUNTIME_NODE_INSTALL=skip
+
+RUN npm config set registry "$NPM_MIRROR" --location=global && \
+    if [ -n "$PASEO_VERSION" ]; then \
+        npm install --global "@getpaseo/cli@$PASEO_VERSION" "@getpaseo/server@$PASEO_VERSION"; \
+    else \
+        npm install --global @getpaseo/cli @getpaseo/server; \
+    fi && \
+    npm cache clean --force && \
+    server_entry="$(npm root --global)/@getpaseo/server/dist/scripts/supervisor-entrypoint.js" && \
+    test -f "$server_entry" && printf '%s\n' "$server_entry" > /etc/paseo-server-entry && \
+    node --check "$server_entry" && \
+    mkdir -p "$PASEO_HOME" "$CLAUDE_CONFIG_DIR" "$CODEX_HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" && \
+    chown -R user:user /home/user
+
+COPY configs/paseo-entry.sh /usr/local/bin/paseo-entry
+RUN chmod 0755 /usr/local/bin/paseo-entry
+EXPOSE 16022 6767
+WORKDIR /coding
+VOLUME [ "/coding" ]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD node -e "const m=(process.env.PASEO_LISTEN||'0.0.0.0:6767').match(/:(\\d+)$/); const p=m?Number(m[1]):6767; require('http').get({hostname:'127.0.0.1',port:p,path:'/api/health'},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+ENTRYPOINT ["/usr/local/bin/paseo-entry"]

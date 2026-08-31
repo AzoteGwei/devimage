@@ -117,6 +117,8 @@ devimage-chezmoi
 
 ## 管理容器
 
+需要同时提供 paseo 客户端访问服务时，可将启动命令中的镜像替换为 `azotegwei/devimage:paseo-full`，并额外映射 `127.0.0.1:6767:6767`。该变体仍保留 SSH/tmux 的 `16022` 端口。
+
 ```sh
 podman stop dev          # 停止
 podman start dev         # 重新启动

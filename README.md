@@ -1,6 +1,8 @@
 # Dev Image
 
-基于 Arch Linux 的本机开发容器，包含 C/C++、Zig、Python、QEMU、调试工具、OpenCode 和 Crush。镜像不依赖 systemd，容器入口会启动 sshd，并在 `/coding` 中提供可持续运行的 `user` tmux 会话。
+基于 Arch Linux 的本机开发容器，默认 `latest` 是包含完整工具链的 full 镜像。镜像不依赖 systemd，容器入口会启动 sshd，并在 `/coding` 中提供可持续运行的 `user` tmux 会话。
+
+可按需构建 `base`、`python`、`c`、`systems` 和 `full`；Node.js、npm、pnpm、Yarn 以及 Agent 客户端已经包含在 `base`。大陆用户可使用 `base-zh`，需要 paseo 服务时使用 `paseo-base`、`paseo-base-zh` 或 `paseo-full`，服务端口为 `6767`。
 
 > [!WARNING]
 > 本项目仅面向受控的本机开发环境。镜像使用空密码、固定 SSH host 私钥和免密码 sudo，切勿将其 SSH 服务暴露到不可信网络。

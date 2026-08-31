@@ -103,6 +103,18 @@ Docker 使用与[构建与 chezmoi 配置](build-and-config.md)相同的 age 方
 
 ## 管理容器
 
+需要 paseo 服务时，将镜像替换为 `azotegwei/devimage:paseo-full`（或较轻的 `paseo-base`）。除现有 SSH/tmux 端口 `16022` 外，paseo Web/API 监听 `6767`：
+
+```sh
+docker run --name dev -d \
+  --user 0:0 \
+  -p 127.0.0.1:16022:16022 \
+  -p 127.0.0.1:6767:6767 \
+  -v "$PWD:/coding" \
+  -v "$HOME/.devimage:/chezmoi" \
+  azotegwei/devimage:paseo-full
+```
+
 ```sh
 docker logs dev
 docker stop dev

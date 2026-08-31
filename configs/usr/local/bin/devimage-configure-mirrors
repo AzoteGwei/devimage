@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if (( EUID != 0 )); then
+    echo "devimage-configure-mirrors: must run as root" >&2
+    exit 1
+fi
+
+geo_mirror=${GEO_MIRROR:-US}
+archlinuxcn_server=${ARCHLINUXCN_SERVER:-https://repo.archlinuxcn.org/\$arch}
+npm_mirror=${NPM_MIRROR:-https://registry.npmjs.org/}
+
+mirror_tmp=$(mktemp)
+pacman_tmp=$(mktemp)
+trap 'rm -f "$mirror_tmp" "$pacman_tmp"' EXIT
+
+curl -fsSL "https://archlinux.org/mirrorlist/?country=${geo_mirror}&protocol=https&use_mirror_status=on" \
+    | sed -e 's/^#Server/Server/' -e '/^#/d' > "$mirror_tmp"
+install -o root -g root -m 0644 "$mirror_tmp" /etc/pacman.d/mirrorlist
+
+awk -v server="$archlinuxcn_server" '
+    BEGIN { in_cn = 0; found = 0 }
+    /^\[archlinuxcn\]$/ {
+        print "[archlinuxcn]"
+        print "Server = " server
+        in_cn = 1
+        found = 1
+        next
+    }
+    in_cn && /^\[/ { in_cn = 0 }
+    !in_cn { print }
+    END {
+        if (!found) {
+            print ""
+            print "[archlinuxcn]"
+            print "Server = " server
+        }
+    }
+' /etc/pacman.conf > "$pacman_tmp"
+install -o root -g root -m 0644 "$pacman_tmp" /etc/pacman.conf
+
+# npm reads /etc/npmrc even before npm itself is installed in the base layer.
+printf 'registry=%s\n' "$npm_mirror" > /etc/npmrc
+chmod 0644 /etc/npmrc
+if command -v npm >/dev/null 2>&1; then
+    npm config set registry "$npm_mirror" --location=global >/dev/null
+fi

@@ -55,22 +55,44 @@ jobs:
             next_url=$(jq -r '.next // ""' <<< "$response")
           done
 
-          mapfile -t version_tags < <(
-            printf '%s\n' "${tags[@]}" \
-              | awk '/^[0-9]{8}T[0-9]{4}$/' \
-              | LC_ALL=C sort --reverse
-          )
+          # Bare timestamps are historical full-image tags. New releases use
+          # <variant>-<timestamp> so each published variant is pruned alone.
+          declare -A variant_tags=()
+          for tag in "${tags[@]}"; do
+            if [[ $tag =~ ^[0-9]{8}T[0-9]{4}$ ]]; then
+              variant_tags[full]+="$tag"$'\n'
+            elif [[ $tag =~ ^(base|base-zh|full|paseo-base|paseo-base-zh|paseo-full)-[0-9]{8}T[0-9]{4}$ ]]; then
+              variant=${BASH_REMATCH[1]}
+              variant_tags[$variant]+="$tag"$'\n'
+            fi
+          done
 
-          if (( ${#version_tags[@]} <= 3 )); then
+          old_tags=()
+          found_versions=false
+          for variant in base base-zh full paseo-base paseo-base-zh paseo-full; do
+            mapfile -t version_tags < <(
+              printf '%s' "${variant_tags[$variant]:-}" \
+                | sed '/^$/d' \
+                | LC_ALL=C sort --reverse
+            )
+            if (( ${#version_tags[@]} == 0 )); then
+              continue
+            fi
+            found_versions=true
+            echo "Keeping ${variant} timestamp tags:"
+            printf '  %s\n' "${version_tags[@]:0:3}"
+            if (( ${#version_tags[@]} > 3 )); then
+              variant_old=("${version_tags[@]:3}")
+              old_tags+=("${variant_old[@]}")
+              echo "Old ${variant} timestamp tags:"
+              printf '  %s\n' "${variant_old[@]}"
+            fi
+          done
+
+          if [[ $found_versions != true || ${#old_tags[@]} == 0 ]]; then
             echo "No old timestamp tags to delete."
             exit 0
           fi
-
-          old_tags=("${version_tags[@]:3}")
-          echo "Keeping timestamp tags:"
-          printf '  %s\n' "${version_tags[@]:0:3}"
-          echo "Old timestamp tags:"
-          printf '  %s\n' "${old_tags[@]}"
 
           if [[ "$CONFIRM" != "true" ]]; then
             echo "Preview only. Run this workflow with confirm=true to delete these tags."

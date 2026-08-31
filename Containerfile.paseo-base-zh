@@ -1,0 +1,8 @@
+ARG BASE_IMAGE=azotegwei/devimage:paseo-base
+FROM ${BASE_IMAGE}
+ENV GEO_MIRROR=CN \
+    ARCHLINUXCN_SERVER=https://mirrors.ustc.edu.cn/archlinuxcn/\$arch \
+    NPM_MIRROR=https://registry.npmmirror.com/
+RUN GEO_MIRROR="$GEO_MIRROR" ARCHLINUXCN_SERVER="$ARCHLINUXCN_SERVER" NPM_MIRROR="$NPM_MIRROR" \
+    /usr/local/bin/devimage-configure-mirrors && \
+    npm config set registry "$NPM_MIRROR" --location=global

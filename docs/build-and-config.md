@@ -2,11 +2,39 @@
 
 ## 构建镜像
 
-直接构建：
+默认构建完整开发镜像：
 
 ```sh
-podman build -t devimage .
+scripts/build.sh full
 ```
+
+也可以在已经存在 `devimage:base`（或远程同名镜像）时直接运行 `podman build -t devimage .`。
+
+仓库提供了分层构建脚本。它会先构建 `base`，再构建语言层、`full` 和 paseo 变体：
+
+```sh
+scripts/build.sh all
+scripts/build.sh python
+CONTAINER_ENGINE=docker IMAGE_PREFIX=my-devimage scripts/build.sh full
+```
+
+可用变体包括 `base`、`python`、`c`、`systems`、`full`、`base-zh`、`paseo-base`、`paseo-base-zh` 和 `paseo-full`。Node.js、npm、pnpm、Yarn 已包含在 `base`，不需要单独的 JS/TS 镜像。
+
+### 变体对照
+
+| 变体 | 继承 | 额外内容 | 适用场景 |
+| --- | --- | --- | --- |
+| `base` | Arch Linux | Shell、SSH/tmux、Git、chezmoi、Node.js/npm/pnpm/Yarn、Agent 客户端 | 日常脚本、Node/TS Agent 和轻量开发 |
+| `base-zh` | `base` | 只替换 Arch、archlinuxcn 和 npm 镜像为中国源 | 中国大陆网络环境；不增加软件包 |
+| `python` | `base` | Python、`python-uv` | Python 项目 |
+| `c` | `base` | GCC/Clang、调试器、汇编器、构建工具、QEMU | C/C++、汇编、交叉/虚拟机测试 |
+| `systems` | `base` | Rust/Cargo、Zig、Go | Rust、Zig、Go 项目 |
+| `full` | `base` | 合并 `python`、`c`、`systems` 的工具 | 与现有 `latest` 等价的完整镜像 |
+| `paseo-base` | `base` | paseo CLI/server，额外监听 `6767` | Node/Agent + paseo 服务 |
+| `paseo-base-zh` | `paseo-base` | 只替换为中国镜像 | 中国大陆的 paseo 基础镜像 |
+| `paseo-full` | `full` | paseo CLI/server，额外监听 `6767` | 完整工具链 + paseo 服务 |
+
+所有变体都保留 `user` UID/GID 1000、`/coding`、`/chezmoi` 和 SSH `16022`。只有 paseo 变体会把 `/usr/local/bin/paseo-entry` 设为入口，并同时启动现有开发入口和 paseo server。
 
 如果宿主代理监听 `127.0.0.1:7890`，不能把该地址原样传入构建容器，因为容器中的 `127.0.0.1` 指向容器自身。Podman 可通过宿主别名访问代理：
 
@@ -19,9 +47,30 @@ podman build \
 
 可用构建参数：
 
-- `BASE_IMAGE`：基础镜像，默认 `archlinux:latest`
-- `GEO_MIRROR`：Arch mirrorlist 国家代码，默认 `CN`
-- `ARCHLINUXCN_SERVER`：archlinuxcn 地址，默认使用 USTC
+- `BASE_IMAGE`：基础镜像；`Containerfile.base` 默认 `archlinux:latest`，其他层默认继承 `devimage:base`
+- `GEO_MIRROR`：Arch mirrorlist 国家代码，普通层默认 `US`，`-zh` 层固定为 `CN`
+- `ARCHLINUXCN_SERVER`：archlinuxcn 地址；普通层默认官方入口，`-zh` 层默认 USTC
+- `NPM_MIRROR`：paseo 安装和 npm 全局配置使用的 registry，普通层默认 npm 官方，`-zh` 层默认 npmmirror
+- `PASEO_VERSION`：可选的 paseo npm 包版本；不传时安装最新发布版本
+
+需要临时切换源时，可以直接构建通用镜像配置层：
+
+```sh
+podman build -f Containerfile.mirror \
+  --build-arg BASE_IMAGE=devimage:base \
+  --build-arg GEO_MIRROR=JP \
+  --build-arg ARCHLINUXCN_SERVER=https://repo.archlinuxcn.org/\$arch \
+  -t devimage-jp .
+```
+
+镜像内的配置命令位于 `configs/usr/local/bin/devimage-configure-mirrors`，安装后可在容器内以 root 重复执行；它会原地更新 `/etc/pacman.d/mirrorlist`、`/etc/pacman.conf` 和 `/etc/npmrc`。宿主机不应直接执行这个命令，因为它修改的是容器文件系统；宿主侧请使用 `Containerfile.mirror` 或向 `scripts/build.sh` 传递构建参数。
+
+构建脚本也会透传这些环境变量：
+
+```sh
+GEO_MIRROR=JP ARCHLINUXCN_SERVER='https://repo.archlinuxcn.org/$arch' \
+  IMAGE_PREFIX=devimage-jp scripts/build.sh base
+```
 
 ## Chezmoi 配置
 

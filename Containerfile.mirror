@@ -1,0 +1,11 @@
+ARG BASE_IMAGE=azotegwei/devimage:base
+ARG GEO_MIRROR=CN
+ARG ARCHLINUXCN_SERVER=https://mirrors.ustc.edu.cn/archlinuxcn/\$arch
+ARG NPM_MIRROR=https://registry.npmmirror.com/
+FROM ${BASE_IMAGE}
+ARG GEO_MIRROR
+ARG ARCHLINUXCN_SERVER
+ARG NPM_MIRROR
+COPY configs/usr/local/bin/devimage-configure-mirrors /usr/local/bin/devimage-configure-mirrors
+RUN GEO_MIRROR="$GEO_MIRROR" ARCHLINUXCN_SERVER="$ARCHLINUXCN_SERVER" NPM_MIRROR="$NPM_MIRROR" \
+    /usr/local/bin/devimage-configure-mirrors
