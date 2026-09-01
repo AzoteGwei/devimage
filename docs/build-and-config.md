@@ -156,4 +156,16 @@ podman exec --user user dev devimage-chezmoi
 
 可用 `DEVIMAGE_CHEZMOI_DIR=/other/source` 覆盖默认 source，`DEVIMAGE_CHEZMOI_CONFIG=/other/chezmoi.toml` 指定额外配置。chezmoi source 可能包含可执行脚本，并会分别以 root 和 user 身份运行，因此只能挂载可信内容。
 
+### devimage-backup
+
+`devimage-backup` 以编号菜单交互式地运行 `chezmoi add`，快速备份常见 Agent 与开发配置：opencode、codex、cc-switch、claude、pi、`~/.agents` 以及 git、fish、tmux、ssh 公钥等。菜单只列出当前家目录中实际存在的条目，含凭证的条目（如 `~/.codex/auth.json`）标注 `[secret]`，需显式选择或以 `s` 一并选中。`.claude`、`.cc-switch` 等目录整体添加后会自动 `chezmoi forget` 掉缓存、日志和会话记录。
+
+```sh
+devimage-backup                      # 交互式：空格分隔编号，a = 全部（不含 [secret]），s = 含 [secret]
+devimage-backup --all --yes          # 非交互添加全部已存在条目
+devimage-backup --all --sensitive    # 同时包含 [secret] 条目
+```
+
+脚本始终通过 `chezmoi -S` 显式指定 source（默认 `/chezmoi`，可用 `DEVIMAGE_CHEZMOI_DIR` 覆盖），source 目录不存在时直接退出，不会回退到 chezmoi 默认 source。已备份的文件之后可用 `chezmoi -S /chezmoi re-add` 增量刷新。
+
 [返回主 README](../README.md)

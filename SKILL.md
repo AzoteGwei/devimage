@@ -67,6 +67,8 @@ chezmoi --source /chezmoi add "$HOME/<config-path>"
 devimage-chezmoi
 ```
 
+- 用户要求备份常见 Agent/开发配置（opencode、codex、claude、cc-switch 等）时，优先提示其运行容器内置的 `devimage-backup` 交互式选择；非交互场景使用 `devimage-backup --all --yes`。
+
 - 若 bind mount 在 rootless Podman 下不可由 `user` 写入，确认容器是否按运行文档同时使用 `--userns keep-id:uid=1000,gid=1000` 和 `--user 0:0`，将当前宿主用户映射为镜像内的 `user`，同时让入口以容器 root 启动。不要要求宿主用户改成 UID/GID `1000:1000`，也不要擅自递归 `chown` 或 `chmod` 挂载目录。
 - 需要同时重新应用 root 和 user 配置时执行 `sudo devimage-chezmoi --all`。
 

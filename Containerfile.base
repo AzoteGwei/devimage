@@ -22,18 +22,19 @@ RUN install --owner=root --group=root --mode=0755 /tmp/image-configs/usr/local/b
     pacman -S --noconfirm --needed \
         bash fish openssh curl ca-certificates git sudo tmux chezmoi age tree \
         nodejs npm pnpm yarn opencode openai-codex \
-        base-devel yay nano vim less kitty-terminfo && \
+        base-devel yay nano vim less kitty-terminfo github-cli pi openai-codex && \
     useradd --uid 1000 --user-group --create-home --shell /usr/bin/fish user && \
     passwd --delete user && \
     passwd --delete root && \
     printf 'user ALL=(ALL:ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/user && \
     chmod 0440 /etc/sudoers.d/user && \
-    sudo --preserve-env=http_proxy,https_proxy --user=user yay -S --noconfirm --needed crush-bin cc-switch-cli-bin && \
+    sudo --preserve-env=http_proxy,https_proxy --user=user yay -S --noconfirm --needed claude-code crush-bin cc-switch-cli-bin && \
     chsh --shell /usr/bin/fish root && \
     install --directory --owner=root --group=root --mode=0755 /etc/ssh /etc/pam.d && \
     install --owner=root --group=root --mode=0755 /tmp/image-configs/entry.sh /entry.sh && \
     install --owner=root --group=root --mode=0755 /tmp/image-configs/paseo-entry.sh /paseo-entry.sh && \
     install --owner=root --group=root --mode=0755 /tmp/image-configs/usr/local/bin/devimage-chezmoi /usr/local/bin/devimage-chezmoi && \
+    install --owner=root --group=root --mode=0755 /tmp/image-configs/usr/local/bin/devimage-backup /usr/local/bin/devimage-backup && \
     install --owner=root --group=root --mode=0755 /tmp/image-configs/usr/local/bin/ssh_public /usr/local/bin/ssh_public && \
     install --owner=root --group=root --mode=0755 /tmp/image-configs/usr/local/bin/tmux_prefix /usr/local/bin/tmux_prefix && \
     install --directory --owner=root --group=root --mode=0755 /root/.config/chezmoi && \

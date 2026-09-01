@@ -1,0 +1,209 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+readonly chezmoi=${DEVIMAGE_CHEZMOI:-chezmoi}
+readonly source_dir=${DEVIMAGE_CHEZMOI_DIR:-/chezmoi}
+
+# Backup entries, one per line, fields separated by "|":
+#   label | secret (0/1) | paths (space separated, relative to $HOME, globs ok) | forgets (space separated, relative to $HOME)
+# Forgets run `chezmoi forget` after the add to drop caches, logs, and other
+# noise that a plain directory add would otherwise pull in.
+readonly entries=(
+    "opencode config|.config/opencode/opencode.json|1|"
+    "opencode agents|.config/opencode/agents|0|"
+    "opencode skills|.config/opencode/skills|0|"
+    "opencode commands|.config/opencode/commands|0|"
+    "codex auth|.codex/auth.json|1|"
+    "codex config|.codex/config.toml|0|"
+    "codex prompts|.codex/prompts|0|"
+    "codex skills|.codex/skills|0|"
+    "cc-switch|.cc-switch|1|.cc-switch/logs .cc-switch/backups .cc-switch/skill-backups"
+    "claude code|.claude|0|.claude/cache .claude/projects .claude/jobs .claude/telemetry .claude/sessions .claude/paste-cache .claude/backups .claude/file-history .claude/shell-snapshots .claude/debug .claude/tasks .claude/ide .claude/daemon .claude/daemon.log .claude/stats-cache.json .claude/history.jsonl .claude/.last-cleanup .claude/.credentials.json .claude/session-env"
+    "claude code credentials|.claude/.credentials.json|1|"
+    "claude code settings|.claude.json|1|"
+    "pi agent|.pi/agent|0|"
+    "agents dir|.agents|0|"
+    "agent dir|.agent|0|"
+    "git config|.gitconfig|0|"
+    "fish config|.config/fish|0|"
+    "tmux config|.tmux.conf|0|"
+    "starship config|.config/starship.toml|0|"
+    "mise config|.config/mise|0|"
+    "github cli|.config/gh|1|"
+    "ssh config and public keys|.ssh/config .ssh/*.pub|1|"
+    "npmrc|.npmrc|1|"
+    "netrc|.netrc|1|"
+    "rclone config|.config/rclone/rclone.conf|1|"
+    "kube config|.kube/config|1|"
+    "gnupg|.gnupg|1|"
+    "aws config|.aws|1|"
+)
+
+usage() {
+    cat >&2 <<'EOF'
+usage: devimage-backup [--all] [--sensitive] [--yes]
+
+Interactively pick common AI tool and development configs to back up with
+chezmoi add. With no flags a numbered menu is shown; enter numbers separated
+by spaces, "a" for everything except secret-bearing entries, "s" to also
+include those, or an empty line to quit.
+
+  --all         non-interactive: add every existing entry
+  --sensitive   with --all, also add entries marked as containing secrets
+  --yes         skip the confirmation prompt
+EOF
+}
+
+all=0
+sensitive=0
+yes=0
+while (($# > 0)); do
+    case $1 in
+        --all) all=1 ;;
+        --sensitive) sensitive=1 ;;
+        -y | --yes) yes=1 ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            usage
+            exit 2
+            ;;
+    esac
+    shift
+done
+
+if [[ ! -d $source_dir ]]; then
+    echo "devimage-backup: chezmoi source directory $source_dir does not exist; refusing to fall back to the default source" >&2
+    echo "devimage-backup: mount the chezmoi source there or set DEVIMAGE_CHEZMOI_DIR" >&2
+    exit 1
+fi
+
+chezmoi_cmd() {
+    "$chezmoi" --source "$source_dir" "$@"
+}
+
+expand_paths() {
+    local token match
+    local -a tokens=()
+    read -ra tokens <<<"$1"
+    shopt -s nullglob
+    for token in "${tokens[@]}"; do
+        for match in "$HOME"/$token; do
+            if [[ -e $match || -L $match ]]; then
+                printf '%s\n' "$match"
+            fi
+        done
+    done
+    shopt -u nullglob
+}
+
+declare -a labels=() paths=() forgets=() secrets=()
+declare -a existing=()
+for entry in "${entries[@]}"; do
+    IFS='|' read -r label path_list secret forget_list <<<"$entry"
+    if [[ -n $(expand_paths "$path_list") ]]; then
+        existing+=("${#labels[@]}")
+    fi
+    labels+=("$label")
+    paths+=("$path_list")
+    secrets+=("$secret")
+    forgets+=("$forget_list")
+done
+
+if ((${#existing[@]} == 0)); then
+    echo "devimage-backup: none of the known config paths exist under $HOME" >&2
+    exit 0
+fi
+
+declare -a selected=()
+if ((all == 1)); then
+    for index in "${existing[@]}"; do
+        if ((secrets[index] == 0 || sensitive == 1)); then
+            selected+=("$index")
+        fi
+    done
+else
+    if [[ ! -t 0 ]]; then
+        echo "devimage-backup: stdin is not a terminal; use --all for non-interactive mode" >&2
+        exit 2
+    fi
+    echo "devimage-backup: chezmoi backup candidates under $HOME:"
+    local_number=0
+    for index in "${existing[@]}"; do
+        local_number=$((local_number + 1))
+        marker=""
+        if ((secrets[index] == 1)); then
+            marker=" [secret]"
+        fi
+        printf '  %2d) %-28s ~/%s%s\n' "$local_number" "${labels[index]}" "${paths[index]%% *}" "$marker"
+    done
+    printf '\nselect numbers (space separated), a = all without [secret], s = include [secret], empty = quit: '
+    read -r answer
+    if [[ -z $answer ]]; then
+        echo "devimage-backup: nothing selected; aborting"
+        exit 0
+    fi
+    if [[ $answer == *a* || $answer == *s* ]]; then
+        include_secrets=0
+        [[ $answer == *s* ]] && include_secrets=1
+        for index in "${existing[@]}"; do
+            if ((secrets[index] == 0 || include_secrets == 1)); then
+                selected+=("$index")
+            fi
+        done
+    else
+        for token in $answer; do
+            if [[ $token =~ ^[0-9]+$ ]] && ((token >= 1 && token <= ${#existing[@]})); then
+                selected+=("${existing[token - 1]}")
+            else
+                echo "devimage-backup: ignoring invalid selection: $token" >&2
+            fi
+        done
+    fi
+fi
+
+if ((${#selected[@]} == 0)); then
+    echo "devimage-backup: nothing selected; aborting" >&2
+    exit 0
+fi
+
+echo "devimage-backup: will add:"
+contains_secret=0
+for index in "${selected[@]}"; do
+    printf '  - %s (~/%s)\n' "${labels[index]}" "${paths[index]%% *}"
+    ((secrets[index] == 1)) && contains_secret=1
+done
+if ((contains_secret == 1)); then
+    echo "devimage-backup: note: selected entries contain credentials and will be stored in plaintext under $source_dir" >&2
+fi
+if ((yes == 0)); then
+    printf 'proceed? [y/N] '
+    read -r confirm
+    if [[ $confirm != y && $confirm != Y ]]; then
+        echo "devimage-backup: aborted"
+        exit 0
+    fi
+fi
+
+for index in "${selected[@]}"; do
+    mapfile -t expanded < <(expand_paths "${paths[index]}")
+    if ((${#expanded[@]} == 0)); then
+        echo "devimage-backup: skip (vanished): ${labels[index]}" >&2
+        continue
+    fi
+    echo "devimage-backup: add: ${expanded[*]}"
+    if ! chezmoi_cmd add -- "${expanded[@]}"; then
+        echo "devimage-backup: chezmoi add failed: ${labels[index]}" >&2
+        continue
+    fi
+    for forget in ${forgets[index]}; do
+        if [[ -e $HOME/$forget || -L $HOME/$forget ]]; then
+            echo "devimage-backup: forget: $HOME/$forget"
+            chezmoi_cmd forget --force -- "$HOME/$forget"
+        fi
+    done
+done
+
+echo "devimage-backup: done; review with 'chezmoi -S $source_dir status', refresh later with 'chezmoi -S $source_dir re-add'"

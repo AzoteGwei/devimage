@@ -105,7 +105,14 @@ chezmoi --source /chezmoi add ~/.config/devimage/tmux.conf
 
 `/chezmoi` 是宿主上的 chezmoi source，不是容器 home 的直接挂载。启动时，镜像会将其中的配置分别应用给 `root` 和 `user`。
 
-例如，在容器内修改 Git 或工具配置后，以 `user` 身份加入 source：
+容器内置 `devimage-backup`，以编号菜单交互式地把常见 Agent 与开发配置（opencode、codex、cc-switch、claude、fish、git、ssh 公钥等，只列出实际存在的项）批量加入 `/chezmoi`，并自动剔除 `.claude`、`.cc-switch` 下的缓存与日志目录：
+
+```sh
+devimage-backup                # 交互式选择
+devimage-backup --all --yes    # 非交互添加全部已存在条目
+```
+
+也可以手动逐项加入。例如，在容器内修改 Git 或工具配置后，以 `user` 身份执行：
 
 ```sh
 chezmoi --source /chezmoi add ~/.gitconfig
